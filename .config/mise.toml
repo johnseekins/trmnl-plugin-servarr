@@ -1,0 +1,9 @@
+[tools]
+python = "3.12"
+yamllint = "latest"
+shellcheck = "latest"
+ruff = "latest"
+hadolint = "latest"
+markdownlint-cli2 = "latest"
+actionlint = "latest"
+lefthook = "latest"

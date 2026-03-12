@@ -2,149 +2,149 @@
 strategy: webhook
 no_screen_padding: 'no'
 dark_mode: 'no'
-static_data: 
-polling_verb: 
-polling_url: 
-polling_headers: 
-polling_body: 
+static_data:
+polling_verb:
+polling_url:
+polling_headers:
+polling_body:
 id: 190336
 custom_fields:
-- keyname: display_mode
-  field_type: select
-  name: Display Mode
-  description: Choose between dashboard view or calendar-only views
-  options:
-  - Dashboard
-  - Calendar_Daily
-  - Calendar_Weekly
-  - Calendar_Monthly
-  default: Dashboard
-- keyname: show_queue
-  field_type: select
-  name: Show Download Queue
-  description: Display active downloads with progress
-  options:
-  - 'Yes'
-  - 'No'
-  default: 'Yes'
-- keyname: show_calendar
-  field_type: select
-  name: Show Upcoming Releases
-  description: Display upcoming episodes, movies, albums, or books
-  options:
-  - 'Yes'
-  - 'No'
-  default: 'Yes'
-- keyname: show_recently_added
-  field_type: select
-  name: Show Recently Added
-  description: Display recently added items to your library
-  options:
-  - 'Yes'
-  - 'No'
-  default: 'Yes'
-- keyname: show_stats
-  field_type: select
-  name: Show Library Statistics
-  description: Display library size and item counts
-  options:
-  - 'Yes'
-  - 'No'
-  default: 'Yes'
-- keyname: max_queue_items
-  field_type: number
-  name: Max Queue Items
-  description: Maximum number of queue items to display (1-10)
-  placeholder: 5
-  min: 1
-  max: 10
-  default: 5
-- keyname: max_calendar_items
-  field_type: number
-  name: Max Calendar Items
-  description: Maximum number of calendar items to display (1-10)
-  placeholder: 3
-  min: 1
-  max: 10
-  default: 3
-- keyname: max_recently_added_items
-  field_type: number
-  name: Max Recently Added Items
-  description: Maximum number of recently added items to display (1-10)
-  placeholder: 3
-  min: 1
-  max: 10
-  default: 3
-- keyname: max_monthly_events_per_day
-  field_type: number
-  name: Max Monthly Events Per Day
-  description: Maximum events per day in monthly calendar view (1-5)
-  placeholder: 2
-  min: 1
-  max: 5
-  default: 2
-- keyname: show_health
-  field_type: select
-  name: Show Health Status
-  description: Display system health indicator
-  options:
-  - 'Yes'
-  - 'No'
-  default: 'Yes'
-- keyname: show_library_size
-  field_type: select
-  name: Show Library Size
-  description: Display total library size in stats
-  options:
-  - 'Yes'
-  - 'No'
-  default: 'Yes'
-- keyname: show_wanted
-  field_type: select
-  name: Show Wanted Count
-  description: Display count of missing monitored items
-  options:
-  - 'Yes'
-  - 'No'
-  default: 'Yes'
-- keyname: show_network
-  field_type: select
-  name: Show Network/Studio
-  description: Display network or studio info for upcoming items
-  options:
-  - 'Yes'
-  - 'No'
-  default: 'Yes'
-- keyname: show_quality
-  field_type: select
-  name: Show Quality in Queue
-  description: Display quality profile for queue items
-  options:
-  - 'Yes'
-  - 'No'
-  default: 'Yes'
-- keyname: show_eta
-  field_type: select
-  name: Show ETA in Queue
-  description: Display estimated time remaining for downloads
-  options:
-  - 'Yes'
-  - 'No'
-  default: 'Yes'
-- keyname: date_format
-  field_type: select
-  name: Date Format
-  description: How to display dates in calendar
-  options:
-  - Relative
-  - Short
-  - Full
-  default: Relative
-- keyname: author_info
-  name: About This Plugin
-  field_type: author_bio
-  description: A beautiful dashboard for your Servarr media stack. Monitor download queues, upcoming releases, recently added content, and library statistics from Sonarr, Radarr, Lidarr, Readarr, or Prowlarr. Visit the GitHub repository for setup instructions on connecting your Servarr instance to TRMNL via webhook.
-  github_url: https://github.com/pythcon/trmnl-plugin-servarr
-  learn_more_url: https://trmnlplugins.com
+  - keyname: display_mode
+    field_type: select
+    name: Display Mode
+    description: Choose between dashboard view or calendar-only views
+    options:
+      - Dashboard
+      - Calendar_Daily
+      - Calendar_Weekly
+      - Calendar_Monthly
+    default: Dashboard
+  - keyname: show_queue
+    field_type: select
+    name: Show Download Queue
+    description: Display active downloads with progress
+    options:
+      - 'Yes'
+      - 'No'
+    default: 'Yes'
+  - keyname: show_calendar
+    field_type: select
+    name: Show Upcoming Releases
+    description: Display upcoming episodes, movies, albums, or books
+    options:
+      - 'Yes'
+      - 'No'
+    default: 'Yes'
+  - keyname: show_recently_added
+    field_type: select
+    name: Show Recently Added
+    description: Display recently added items to your library
+    options:
+      - 'Yes'
+      - 'No'
+    default: 'Yes'
+  - keyname: show_stats
+    field_type: select
+    name: Show Library Statistics
+    description: Display library size and item counts
+    options:
+      - 'Yes'
+      - 'No'
+    default: 'Yes'
+  - keyname: max_queue_items
+    field_type: number
+    name: Max Queue Items
+    description: Maximum number of queue items to display (1-10)
+    placeholder: 5
+    min: 1
+    max: 10
+    default: 5
+  - keyname: max_calendar_items
+    field_type: number
+    name: Max Calendar Items
+    description: Maximum number of calendar items to display (1-10)
+    placeholder: 3
+    min: 1
+    max: 10
+    default: 3
+  - keyname: max_recently_added_items
+    field_type: number
+    name: Max Recently Added Items
+    description: Maximum number of recently added items to display (1-10)
+    placeholder: 3
+    min: 1
+    max: 10
+    default: 3
+  - keyname: max_monthly_events_per_day
+    field_type: number
+    name: Max Monthly Events Per Day
+    description: Maximum events per day in monthly calendar view (1-5)
+    placeholder: 2
+    min: 1
+    max: 5
+    default: 2
+  - keyname: show_health
+    field_type: select
+    name: Show Health Status
+    description: Display system health indicator
+    options:
+      - 'Yes'
+      - 'No'
+    default: 'Yes'
+  - keyname: show_library_size
+    field_type: select
+    name: Show Library Size
+    description: Display total library size in stats
+    options:
+      - 'Yes'
+      - 'No'
+    default: 'Yes'
+  - keyname: show_wanted
+    field_type: select
+    name: Show Wanted Count
+    description: Display count of missing monitored items
+    options:
+      - 'Yes'
+      - 'No'
+    default: 'Yes'
+  - keyname: show_network
+    field_type: select
+    name: Show Network/Studio
+    description: Display network or studio info for upcoming items
+    options:
+      - 'Yes'
+      - 'No'
+    default: 'Yes'
+  - keyname: show_quality
+    field_type: select
+    name: Show Quality in Queue
+    description: Display quality profile for queue items
+    options:
+      - 'Yes'
+      - 'No'
+    default: 'Yes'
+  - keyname: show_eta
+    field_type: select
+    name: Show ETA in Queue
+    description: Display estimated time remaining for downloads
+    options:
+      - 'Yes'
+      - 'No'
+    default: 'Yes'
+  - keyname: date_format
+    field_type: select
+    name: Date Format
+    description: How to display dates in calendar
+    options:
+      - Relative
+      - Short
+      - Full
+    default: Relative
+  - keyname: author_info
+    name: About This Plugin
+    field_type: author_bio
+    description: A beautiful dashboard for your Servarr media stack. Monitor download queues, upcoming releases, recently added content, and library statistics from Sonarr, Radarr, Lidarr, Readarr, or Prowlarr. Visit the GitHub repository for setup instructions on connecting your Servarr instance to TRMNL via webhook.
+    github_url: https://github.com/pythcon/trmnl-plugin-servarr
+    learn_more_url: https://trmnlplugins.com
 name: Servarr Dashboard
 refresh_interval: 15

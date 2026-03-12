@@ -136,15 +136,19 @@ Configure these in your TRMNL plugin settings:
 ## Display Modes
 
 ### Dashboard (Default)
+
 Three-column layout showing Queue, Recently Added/Upcoming, and Library Stats.
 
 ### Calendar - Daily
+
 Shows all releases for the current day with times.
 
 ### Calendar - Weekly
+
 7-day grid view (Sun-Sat) with releases on each day.
 
 ### Calendar - Monthly
+
 Full month grid with releases marked on each day.
 
 ## Troubleshooting
@@ -165,14 +169,17 @@ docker compose run --rm trmnl-collector python /app/trmnl_collector.py --config 
 
 ### Common Issues
 
-**"Cannot connect to..."**
+#### "Cannot connect to..."
+
 - Verify your Servarr URL is accessible from the Docker container
 - If using `localhost`, try using your machine's IP address or `host.docker.internal` (on Docker Desktop)
 
-**"Authentication failed..."**
+#### "Authentication failed..."
+
 - Double-check your API key in Settings > General > API Key
 
-**Times are wrong**
+#### Times are wrong
+
 - Set the correct `timezone` in your config.yaml (e.g., `America/New_York`, `Europe/London`)
 
 ## Alternative Installation Methods

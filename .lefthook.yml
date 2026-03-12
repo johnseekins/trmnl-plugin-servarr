@@ -1,0 +1,51 @@
+#   Refer for explanation to following link:
+#   https://lefthook.dev/configuration/
+pre-commit:
+  parallel: true
+  jobs:
+    - name: shell script validation
+      run: shellcheck --shell=bash -x {staged_files}
+      glob:
+        - "*.sh"
+        - "*.zsh"
+        - "*.bash"
+
+    - name: markdown linting
+      run: markdownlint-cli2 --fix --config .markdownlint.json {staged_files}
+      glob:
+        - "*.md"
+      stage_fixed: true
+
+    - name: yaml linting
+      run: yamllint -c .yamllint-config.yaml {staged_files}
+      glob: "*.y*ml"
+      stage_fixed: true
+
+    - name: Github Action linting
+      run: actionlint
+      glob:
+        - ".github/workflows/*.y*ml"
+
+    - name: Ruff Formatting
+      run: ruff format -q .
+      glob:
+        - "*.py"
+      stage_fixed: true
+
+    - name: Ruff Syntax checking
+      run: ruff check --fix -q
+      glob:
+        - "*.py"
+      stage_fixed: true
+
+    - name: check for merge conflicts
+      run: scripts/utils/check-merge-conflicts.sh {staged_files}
+
+    - name: check for bad file details
+      run: scripts/utils/check-file-details.sh {staged_files}
+      stage_fixed: true
+
+output:
+  - success
+  - failure
+  - summary

@@ -35,19 +35,21 @@ VERSION = "2.0.0"
 
 class ServarrConnectionError(Exception):
     """Raised when unable to connect to Servarr API."""
+
     pass
 
 
 class ServarrAuthenticationError(Exception):
     """Raised when API key is invalid."""
+
     pass
 
 
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s [%(levelname)s] %(message)s',
-    datefmt='%Y-%m-%d %H:%M:%S'
+    format="%(asctime)s [%(levelname)s] %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
 )
 logger = logging.getLogger(__name__)
 
@@ -70,19 +72,21 @@ class ServarrCollector:
         dry_run: bool = False,
     ):
         self.name = name
-        self.url = url.rstrip('/')
+        self.url = url.rstrip("/")
         self.api_key = api_key
         self.webhook = webhook
         self.app_type = app_type
         self.calendar_days = calendar_days
         self.calendar_days_before = calendar_days_before
         self.calendar_only = calendar_only
-        self.timezone = timezone or os.environ.get('TZ', '')
+        self.timezone = timezone or os.environ.get("TZ", "")
         self.verbose = verbose
         self.dry_run = dry_run
         self.api_version = None
 
-    def _api_request(self, endpoint: str, raise_on_error: bool = False) -> Dict[str, Any]:
+    def _api_request(
+        self, endpoint: str, raise_on_error: bool = False
+    ) -> Dict[str, Any]:
         """Make API request to Servarr.
 
         Args:
@@ -94,17 +98,16 @@ class ServarrCollector:
             ServarrAuthenticationError: When API key is invalid (401/403)
         """
         url = f"{self.url}{endpoint}"
-        headers = {
-            'X-Api-Key': self.api_key,
-            'Content-Type': 'application/json'
-        }
+        headers = {"X-Api-Key": self.api_key, "Content-Type": "application/json"}
         try:
             response = requests.get(url, headers=headers, timeout=30)
             response.raise_for_status()
             return response.json()
         except requests.exceptions.ConnectionError as e:
             error_msg = f"Cannot connect to {self.url}: "
-            if "Name or service not known" in str(e) or "nodename nor servname provided" in str(e):
+            if "Name or service not known" in str(
+                e
+            ) or "nodename nor servname provided" in str(e):
                 error_msg += "Host not found (check URL)"
             elif "Connection refused" in str(e):
                 error_msg += "Connection refused (is the service running?)"
@@ -136,7 +139,9 @@ class ServarrCollector:
             return {}
         except requests.exceptions.RequestException as e:
             if raise_on_error:
-                raise ServarrConnectionError(f"Cannot connect to {self.url}: {e}") from e
+                raise ServarrConnectionError(
+                    f"Cannot connect to {self.url}: {e}"
+                ) from e
             if self.verbose:
                 logger.error(f"API request failed: {e}")
             return {}
@@ -154,22 +159,26 @@ class ServarrCollector:
 
         # Try v3 API first (Sonarr, Radarr) - raise on connection/auth errors
         try:
-            status = self._api_request('/api/v3/system/status', raise_on_error=True)
+            status = self._api_request("/api/v3/system/status", raise_on_error=True)
         except ServarrConnectionError:
             # Try v1 API before giving up (Lidarr, Readarr, Prowlarr use v1)
             try:
-                status = self._api_request('/api/v1/system/status', raise_on_error=True)
+                status = self._api_request("/api/v1/system/status", raise_on_error=True)
             except ServarrConnectionError as e:
                 # Both APIs failed - re-raise with clear message
-                raise ServarrConnectionError(f"Cannot connect to {self.url}: Check URL and ensure service is running") from e
+                raise ServarrConnectionError(
+                    f"Cannot connect to {self.url}: Check URL and ensure service is running"
+                ) from e
         except ServarrAuthenticationError:
             # Auth error on v3, try v1 in case it's a v1 app
             try:
-                status = self._api_request('/api/v1/system/status', raise_on_error=True)
+                status = self._api_request("/api/v1/system/status", raise_on_error=True)
             except (ServarrConnectionError, ServarrAuthenticationError) as e:
-                raise ServarrAuthenticationError(f"Authentication failed for {self.url}: Check API key") from e
+                raise ServarrAuthenticationError(
+                    f"Authentication failed for {self.url}: Check API key"
+                ) from e
 
-        app_name = status.get('appName', '').lower()
+        app_name = status.get("appName", "").lower()
         if not app_name:
             raise ValueError(
                 f"Connected to {self.url} but could not detect app type. "
@@ -180,84 +189,88 @@ class ServarrCollector:
 
     def _get_api_version(self, app_type: str) -> str:
         """Get API version based on app type."""
-        if app_type in ('sonarr', 'radarr'):
-            return 'v3'
-        return 'v1'
+        if app_type in ("sonarr", "radarr"):
+            return "v3"
+        return "v1"
 
     def fetch_queue(self, app_type: str) -> Dict[str, Any]:
         """Fetch and transform queue data."""
         include_params = {
-            'sonarr': '&includeSeries=true&includeEpisode=true',
-            'radarr': '&includeMovie=true',
-            'lidarr': '&includeArtist=true&includeAlbum=true',
-            'readarr': '&includeAuthor=true&includeBook=true',
-        }.get(app_type, '')
+            "sonarr": "&includeSeries=true&includeEpisode=true",
+            "radarr": "&includeMovie=true",
+            "lidarr": "&includeArtist=true&includeAlbum=true",
+            "readarr": "&includeAuthor=true&includeBook=true",
+        }.get(app_type, "")
 
         data = self._api_request(
-            f'/api/{self.api_version}/queue?pageSize=20&includeUnknownSeriesItems=false{include_params}'
+            f"/api/{self.api_version}/queue?pageSize=20&includeUnknownSeriesItems=false{include_params}"
         )
 
         if not data:
-            return {'count': 0, 'items': []}
+            return {"count": 0, "items": []}
 
-        count = data.get('totalRecords', len(data.get('records', [])))
+        count = data.get("totalRecords", len(data.get("records", [])))
         items = []
 
-        for record in data.get('records', [])[:10]:
+        for record in data.get("records", [])[:10]:
             item = self._format_queue_item(record, app_type)
             if item:
                 items.append(item)
 
-        return {'count': count, 'items': items}
+        return {"count": count, "items": items}
 
     def _format_queue_item(self, record: Dict, app_type: str) -> Dict[str, Any]:
         """Format a queue record based on app type."""
-        title = 'Unknown'
+        title = "Unknown"
 
-        if app_type == 'sonarr' and record.get('series'):
-            series = record['series']
-            episode = record.get('episode', {})
-            season = str(episode.get('seasonNumber', 0)).zfill(2)
-            ep_num = str(episode.get('episodeNumber', 0)).zfill(2)
+        if app_type == "sonarr" and record.get("series"):
+            series = record["series"]
+            episode = record.get("episode", {})
+            season = str(episode.get("seasonNumber", 0)).zfill(2)
+            ep_num = str(episode.get("episodeNumber", 0)).zfill(2)
             title = f"{series.get('title', 'Unknown')} [S{season}E{ep_num}]"
-        elif app_type == 'radarr' and record.get('movie'):
-            movie = record['movie']
+        elif app_type == "radarr" and record.get("movie"):
+            movie = record["movie"]
             title = f"{movie.get('title', 'Unknown')} ({movie.get('year', '')})"
-        elif app_type == 'lidarr' and record.get('artist'):
-            artist = record['artist']
-            album = record.get('album', {})
+        elif app_type == "lidarr" and record.get("artist"):
+            artist = record["artist"]
+            album = record.get("album", {})
             title = f"{artist.get('artistName', 'Unknown')} - {album.get('title', 'Unknown Album')}"
-        elif app_type == 'readarr' and record.get('author'):
-            author = record['author']
-            book = record.get('book', {})
+        elif app_type == "readarr" and record.get("author"):
+            author = record["author"]
+            book = record.get("book", {})
             title = f"{author.get('authorName', 'Unknown')} - {book.get('title', 'Unknown Book')}"
         else:
-            title = record.get('title', 'Unknown')
+            title = record.get("title", "Unknown")
 
-        size = record.get('size', 0)
-        sizeleft = record.get('sizeleft', 0)
+        size = record.get("size", 0)
+        sizeleft = record.get("sizeleft", 0)
         progress = int((size - sizeleft) / size * 100) if size > 0 else 0
 
         return {
-            'title': title,
-            'quality': record.get('quality', {}).get('quality', {}).get('name', 'Unknown'),
-            'status': record.get('status', 'unknown'),
-            'progress': progress,
-            'eta': record.get('timeleft', 'pending'),
+            "title": title,
+            "quality": record.get("quality", {})
+            .get("quality", {})
+            .get("name", "Unknown"),
+            "status": record.get("status", "unknown"),
+            "progress": progress,
+            "eta": record.get("timeleft", "pending"),
         }
 
     def fetch_calendar(self, app_type: str) -> Dict[str, Any]:
         """Fetch and transform calendar data."""
         today = datetime.now()
-        start_date = (today - timedelta(days=self.calendar_days_before)).strftime('%Y-%m-%d')
-        end_date = (today + timedelta(days=self.calendar_days)).strftime('%Y-%m-%d')
+        start_date = (today - timedelta(days=self.calendar_days_before)).strftime(
+            "%Y-%m-%d"
+        )
+        end_date = (today + timedelta(days=self.calendar_days)).strftime("%Y-%m-%d")
 
         data = self._api_request(
-            f'/api/{self.api_version}/calendar?start={start_date}&end={end_date}&unmonitored=false&includeSeries=true'
+            f"/api/{self.api_version}/calendar?start={start_date}&end={end_date}&unmonitored=false&includeSeries=true"
         )
 
         if not data:
-            return {'count': 0, 'items': []}
+            return {"count": 0, "items": []}
 
         count = len(data)
         items = []
@@ -267,39 +280,45 @@ class ServarrCollector:
             if item:
                 items.append(item)
 
-        return {'count': count, 'items': items}
+        return {"count": count, "items": items}
 
-    def _format_calendar_item(self, record: Dict, app_type: str, today: datetime) -> Dict[str, Any]:
+    def _format_calendar_item(
+        self, record: Dict, app_type: str, today: datetime
+    ) -> Dict[str, Any]:
         """Format a calendar record based on app type."""
-        title = 'Unknown'
+        title = "Unknown"
         air_date = None
         air_date_time = None
         network = None
 
-        if app_type == 'sonarr':
-            series = record.get('series', {})
-            season = str(record.get('seasonNumber', 0)).zfill(2)
-            ep_num = str(record.get('episodeNumber', 0)).zfill(2)
+        if app_type == "sonarr":
+            series = record.get("series", {})
+            season = str(record.get("seasonNumber", 0)).zfill(2)
+            ep_num = str(record.get("episodeNumber", 0)).zfill(2)
             title = f"{series.get('title', 'Unknown')} [S{season}E{ep_num}]"
-            air_date_time = record.get('airDateUtc') or record.get('airDate')
-            network = series.get('network')
-        elif app_type == 'radarr':
+            air_date_time = record.get("airDateUtc") or record.get("airDate")
+            network = series.get("network")
+        elif app_type == "radarr":
             title = f"{record.get('title', 'Unknown')} ({record.get('year', '')})"
-            air_date_time = record.get('digitalRelease') or record.get('physicalRelease') or record.get('inCinemas')
-        elif app_type == 'lidarr':
-            artist = record.get('artist', {})
+            air_date_time = (
+                record.get("digitalRelease")
+                or record.get("physicalRelease")
+                or record.get("inCinemas")
+            )
+        elif app_type == "lidarr":
+            artist = record.get("artist", {})
             title = f"{artist.get('artistName', 'Unknown')} - {record.get('title', 'Unknown')}"
-            air_date_time = record.get('releaseDate')
-        elif app_type == 'readarr':
-            author = record.get('author', {})
+            air_date_time = record.get("releaseDate")
+        elif app_type == "readarr":
+            author = record.get("author", {})
             title = f"{author.get('authorName', 'Unknown')} - {record.get('title', 'Unknown')}"
-            air_date_time = record.get('releaseDate')
+            air_date_time = record.get("releaseDate")
 
         # Parse air date
         if air_date_time:
-            air_date = air_date_time.split('T')[0]
+            air_date = air_date_time.split("T")[0]
             try:
-                item_date = datetime.strptime(air_date, '%Y-%m-%d')
+                item_date = datetime.strptime(air_date, "%Y-%m-%d")
                 days_until = (item_date.date() - today.date()).days
             except ValueError:
                 days_until = 0
@@ -307,183 +326,203 @@ class ServarrCollector:
             days_until = 0
 
         return {
-            'title': title,
-            'air_date': air_date,
-            'air_date_time': air_date_time,
-            'network': network,
-            'days_until': days_until,
+            "title": title,
+            "air_date": air_date,
+            "air_date_time": air_date_time,
+            "network": network,
+            "days_until": days_until,
         }
 
     def fetch_health(self) -> Dict[str, Any]:
         """Fetch health status."""
-        data = self._api_request(f'/api/{self.api_version}/health')
+        data = self._api_request(f"/api/{self.api_version}/health")
 
         if not isinstance(data, list):
-            return {'status': 'ok'}
+            return {"status": "ok"}
 
         if not data:
-            return {'status': 'ok'}
+            return {"status": "ok"}
 
-        has_error = any(item.get('type') == 'error' for item in data)
+        has_error = any(item.get("type") == "error" for item in data)
         if has_error:
-            return {'status': 'error'}
+            return {"status": "error"}
 
-        return {'status': 'warning'}
+        return {"status": "warning"}
 
     def fetch_stats(self, app_type: str) -> Dict[str, Any]:
         """Fetch statistics based on app type."""
-        if app_type == 'sonarr':
+        if app_type == "sonarr":
             return self._fetch_stats_sonarr()
-        elif app_type == 'radarr':
+        elif app_type == "radarr":
             return self._fetch_stats_radarr()
-        elif app_type == 'lidarr':
+        elif app_type == "lidarr":
             return self._fetch_stats_lidarr()
-        elif app_type == 'readarr':
+        elif app_type == "readarr":
             return self._fetch_stats_readarr()
-        elif app_type == 'prowlarr':
+        elif app_type == "prowlarr":
             return self._fetch_stats_prowlarr()
         return {}
 
     def _fetch_stats_sonarr(self) -> Dict[str, Any]:
         """Fetch Sonarr statistics."""
-        series_data = self._api_request('/api/v3/series')
-        wanted_data = self._api_request('/api/v3/wanted/missing?pageSize=1')
+        series_data = self._api_request("/api/v3/series")
+        wanted_data = self._api_request("/api/v3/wanted/missing?pageSize=1")
 
         if not series_data:
             return {}
 
         total_series = len(series_data)
-        total_episodes = sum(s.get('statistics', {}).get('totalEpisodeCount', 0) for s in series_data)
-        episodes_on_disk = sum(s.get('statistics', {}).get('episodeFileCount', 0) for s in series_data)
-        library_size = sum(s.get('statistics', {}).get('sizeOnDisk', 0) for s in series_data)
-        monitored_missing = wanted_data.get('totalRecords', 0)
+        total_episodes = sum(
+            s.get("statistics", {}).get("totalEpisodeCount", 0) for s in series_data
+        )
+        episodes_on_disk = sum(
+            s.get("statistics", {}).get("episodeFileCount", 0) for s in series_data
+        )
+        library_size = sum(
+            s.get("statistics", {}).get("sizeOnDisk", 0) for s in series_data
+        )
+        monitored_missing = wanted_data.get("totalRecords", 0)
 
         return {
-            'total_series': total_series,
-            'total_episodes': total_episodes,
-            'episodes_on_disk': episodes_on_disk,
-            'episodes_missing': total_episodes - episodes_on_disk,
-            'monitored_missing': monitored_missing,
-            'library_size_bytes': library_size,
-            'library_size_formatted': self._format_bytes(library_size),
+            "total_series": total_series,
+            "total_episodes": total_episodes,
+            "episodes_on_disk": episodes_on_disk,
+            "episodes_missing": total_episodes - episodes_on_disk,
+            "monitored_missing": monitored_missing,
+            "library_size_bytes": library_size,
+            "library_size_formatted": self._format_bytes(library_size),
         }
 
     def _fetch_stats_radarr(self) -> Dict[str, Any]:
         """Fetch Radarr statistics."""
-        movie_data = self._api_request('/api/v3/movie')
-        wanted_data = self._api_request('/api/v3/wanted/missing?pageSize=1')
+        movie_data = self._api_request("/api/v3/movie")
+        wanted_data = self._api_request("/api/v3/wanted/missing?pageSize=1")
 
         if not movie_data:
             return {}
 
         total_movies = len(movie_data)
-        movies_on_disk = sum(1 for m in movie_data if m.get('hasFile'))
-        library_size = sum(m.get('sizeOnDisk', 0) for m in movie_data)
-        monitored_missing = wanted_data.get('totalRecords', 0)
+        movies_on_disk = sum(1 for m in movie_data if m.get("hasFile"))
+        library_size = sum(m.get("sizeOnDisk", 0) for m in movie_data)
+        monitored_missing = wanted_data.get("totalRecords", 0)
 
         return {
-            'total_movies': total_movies,
-            'movies_on_disk': movies_on_disk,
-            'movies_missing': total_movies - movies_on_disk,
-            'monitored_missing': monitored_missing,
-            'library_size_bytes': library_size,
-            'library_size_formatted': self._format_bytes(library_size),
+            "total_movies": total_movies,
+            "movies_on_disk": movies_on_disk,
+            "movies_missing": total_movies - movies_on_disk,
+            "monitored_missing": monitored_missing,
+            "library_size_bytes": library_size,
+            "library_size_formatted": self._format_bytes(library_size),
         }
 
     def _fetch_stats_lidarr(self) -> Dict[str, Any]:
         """Fetch Lidarr statistics."""
-        artist_data = self._api_request('/api/v1/artist')
-        wanted_data = self._api_request('/api/v1/wanted/missing?pageSize=1')
+        artist_data = self._api_request("/api/v1/artist")
+        wanted_data = self._api_request("/api/v1/wanted/missing?pageSize=1")
 
         if not artist_data:
             return {}
 
         total_artists = len(artist_data)
-        total_albums = sum(a.get('statistics', {}).get('albumCount', 0) for a in artist_data)
-        total_tracks = sum(a.get('statistics', {}).get('trackCount', 0) for a in artist_data)
-        library_size = sum(a.get('statistics', {}).get('sizeOnDisk', 0) for a in artist_data)
-        monitored_missing = wanted_data.get('totalRecords', 0)
+        total_albums = sum(
+            a.get("statistics", {}).get("albumCount", 0) for a in artist_data
+        )
+        total_tracks = sum(
+            a.get("statistics", {}).get("trackCount", 0) for a in artist_data
+        )
+        library_size = sum(
+            a.get("statistics", {}).get("sizeOnDisk", 0) for a in artist_data
+        )
+        monitored_missing = wanted_data.get("totalRecords", 0)
 
         return {
-            'total_artists': total_artists,
-            'total_albums': total_albums,
-            'total_tracks': total_tracks,
-            'monitored_missing': monitored_missing,
-            'library_size_bytes': library_size,
-            'library_size_formatted': self._format_bytes(library_size),
+            "total_artists": total_artists,
+            "total_albums": total_albums,
+            "total_tracks": total_tracks,
+            "monitored_missing": monitored_missing,
+            "library_size_bytes": library_size,
+            "library_size_formatted": self._format_bytes(library_size),
         }
 
     def _fetch_stats_readarr(self) -> Dict[str, Any]:
         """Fetch Readarr statistics."""
-        author_data = self._api_request('/api/v1/author')
-        book_data = self._api_request('/api/v1/book')
-        wanted_data = self._api_request('/api/v1/wanted/missing?pageSize=1')
+        author_data = self._api_request("/api/v1/author")
+        book_data = self._api_request("/api/v1/book")
+        wanted_data = self._api_request("/api/v1/wanted/missing?pageSize=1")
 
         total_authors = len(author_data) if author_data else 0
         total_books = len(book_data) if book_data else 0
-        books_on_disk = sum(1 for b in (book_data or []) if b.get('statistics', {}).get('bookFileCount', 0) > 0)
-        library_size = sum(a.get('statistics', {}).get('sizeOnDisk', 0) for a in (author_data or []))
-        monitored_missing = wanted_data.get('totalRecords', 0) if wanted_data else 0
+        books_on_disk = sum(
+            1
+            for b in (book_data or [])
+            if b.get("statistics", {}).get("bookFileCount", 0) > 0
+        )
+        library_size = sum(
+            a.get("statistics", {}).get("sizeOnDisk", 0) for a in (author_data or [])
+        )
+        monitored_missing = wanted_data.get("totalRecords", 0) if wanted_data else 0
 
         return {
-            'total_authors': total_authors,
-            'total_books': total_books,
-            'books_on_disk': books_on_disk,
-            'monitored_missing': monitored_missing,
-            'library_size_bytes': library_size,
-            'library_size_formatted': self._format_bytes(library_size),
+            "total_authors": total_authors,
+            "total_books": total_books,
+            "books_on_disk": books_on_disk,
+            "monitored_missing": monitored_missing,
+            "library_size_bytes": library_size,
+            "library_size_formatted": self._format_bytes(library_size),
         }
 
     def _fetch_stats_prowlarr(self) -> Dict[str, Any]:
         """Fetch Prowlarr statistics."""
-        indexer_data = self._api_request('/api/v1/indexer')
-        stats_data = self._api_request('/api/v1/indexerstats')
+        indexer_data = self._api_request("/api/v1/indexer")
+        stats_data = self._api_request("/api/v1/indexerstats")
 
         total_indexers = len(indexer_data) if indexer_data else 0
-        enabled_indexers = sum(1 for i in (indexer_data or []) if i.get('enable'))
+        enabled_indexers = sum(1 for i in (indexer_data or []) if i.get("enable"))
 
         total_grabs = 0
         total_queries = 0
         failed_grabs = 0
         failed_queries = 0
 
-        if stats_data and stats_data.get('indexers'):
-            for idx in stats_data['indexers']:
-                total_grabs += idx.get('numberOfGrabs', 0)
-                total_queries += idx.get('numberOfQueries', 0)
-                failed_grabs += idx.get('numberOfFailedGrabs', 0)
-                failed_queries += idx.get('numberOfFailedQueries', 0)
+        if stats_data and stats_data.get("indexers"):
+            for idx in stats_data["indexers"]:
+                total_grabs += idx.get("numberOfGrabs", 0)
+                total_queries += idx.get("numberOfQueries", 0)
+                failed_grabs += idx.get("numberOfFailedGrabs", 0)
+                failed_queries += idx.get("numberOfFailedQueries", 0)
 
         return {
-            'total_indexers': total_indexers,
-            'enabled_indexers': enabled_indexers,
-            'total_grabs': total_grabs,
-            'total_queries': total_queries,
-            'failed_grabs': failed_grabs,
-            'failed_queries': failed_queries,
+            "total_indexers": total_indexers,
+            "enabled_indexers": enabled_indexers,
+            "total_grabs": total_grabs,
+            "total_queries": total_queries,
+            "failed_grabs": failed_grabs,
+            "failed_queries": failed_queries,
         }
 
     def fetch_recently_added(self, app_type: str) -> Dict[str, Any]:
         """Fetch recently added items from history."""
-        if app_type == 'prowlarr':
-            return {'count': 0, 'items': []}
+        if app_type == "prowlarr":
+            return {"count": 0, "items": []}
 
         include_params = {
-            'sonarr': '&includeSeries=true&includeEpisode=true',
-            'radarr': '&includeMovie=true',
-            'lidarr': '&includeArtist=true&includeAlbum=true',
-            'readarr': '&includeAuthor=true&includeBook=true',
-        }.get(app_type, '')
+            "sonarr": "&includeSeries=true&includeEpisode=true",
+            "radarr": "&includeMovie=true",
+            "lidarr": "&includeArtist=true&includeAlbum=true",
+            "readarr": "&includeAuthor=true&includeBook=true",
+        }.get(app_type, "")
 
         data = self._api_request(
-            f'/api/{self.api_version}/history?pageSize=50&sortKey=date&sortDirection=descending{include_params}'
+            f"/api/{self.api_version}/history?pageSize=50&sortKey=date&sortDirection=descending{include_params}"
         )
 
-        if not data or not data.get('records'):
-            return {'count': 0, 'items': []}
+        if not data or not data.get("records"):
+            return {"count": 0, "items": []}
 
         # Filter for downloadFolderImported events
-        imported = [r for r in data['records'] if r.get('eventType') == 'downloadFolderImported'][:10]
+        imported = [
+            r for r in data["records"] if r.get("eventType") == "downloadFolderImported"
+        ][:10]
 
         items = []
         now = datetime.now()
@@ -493,92 +532,96 @@ class ServarrCollector:
             if item:
                 items.append(item)
 
-        return {'count': len(imported), 'items': items}
+        return {"count": len(imported), "items": items}
 
-    def _format_recently_added_item(self, record: Dict, app_type: str, now: datetime) -> Dict[str, Any]:
+    def _format_recently_added_item(
+        self, record: Dict, app_type: str, now: datetime
+    ) -> Dict[str, Any]:
         """Format a recently added record."""
-        title = 'Unknown'
+        title = "Unknown"
 
-        if app_type == 'sonarr' and record.get('series'):
-            series = record['series']
-            episode = record.get('episode', {})
-            season = str(episode.get('seasonNumber', 0)).zfill(2)
-            ep_num = str(episode.get('episodeNumber', 0)).zfill(2)
+        if app_type == "sonarr" and record.get("series"):
+            series = record["series"]
+            episode = record.get("episode", {})
+            season = str(episode.get("seasonNumber", 0)).zfill(2)
+            ep_num = str(episode.get("episodeNumber", 0)).zfill(2)
             title = f"{series.get('title', 'Unknown')} [S{season}E{ep_num}]"
-        elif app_type == 'radarr' and record.get('movie'):
-            movie = record['movie']
+        elif app_type == "radarr" and record.get("movie"):
+            movie = record["movie"]
             title = f"{movie.get('title', 'Unknown')} ({movie.get('year', '')})"
-        elif app_type == 'lidarr' and record.get('artist'):
-            artist = record['artist']
-            album = record.get('album', {})
+        elif app_type == "lidarr" and record.get("artist"):
+            artist = record["artist"]
+            album = record.get("album", {})
             title = f"{artist.get('artistName', 'Unknown')} - {album.get('title', 'Unknown Album')}"
-        elif app_type == 'readarr' and record.get('author'):
-            author = record['author']
-            book = record.get('book', {})
+        elif app_type == "readarr" and record.get("author"):
+            author = record["author"]
+            book = record.get("book", {})
             title = f"{author.get('authorName', 'Unknown')} - {book.get('title', 'Unknown Book')}"
         else:
-            title = record.get('sourceTitle', 'Unknown')
+            title = record.get("sourceTitle", "Unknown")
 
         # Calculate relative time
-        time_ago = self._calc_relative_time(record.get('date'), now)
+        time_ago = self._calc_relative_time(record.get("date"), now)
 
         return {
-            'title': title,
-            'time_ago': time_ago,
+            "title": title,
+            "time_ago": time_ago,
         }
 
     def _calc_relative_time(self, date_str: Optional[str], now: datetime) -> str:
         """Calculate relative time string."""
         if not date_str:
-            return ''
+            return ""
 
         try:
             # Parse ISO format
-            event_time = datetime.fromisoformat(date_str.replace('Z', '+00:00'))
-            event_time = event_time.replace(tzinfo=None)  # Remove timezone for comparison
+            event_time = datetime.fromisoformat(date_str.replace("Z", "+00:00"))
+            event_time = event_time.replace(
+                tzinfo=None
+            )  # Remove timezone for comparison
             diff = now - event_time
             seconds = int(diff.total_seconds())
 
             if seconds < 60:
-                return 'Just now'
+                return "Just now"
             elif seconds < 3600:
                 mins = seconds // 60
-                return f'{mins} min ago'
+                return f"{mins} min ago"
             elif seconds < 86400:
                 hours = seconds // 3600
-                return f'{hours} hour{"s" if hours != 1 else ""} ago'
+                return f"{hours} hour{'s' if hours != 1 else ''} ago"
             else:
                 days = seconds // 86400
-                return f'{days} day{"s" if days != 1 else ""} ago'
+                return f"{days} day{'s' if days != 1 else ''} ago"
         except (ValueError, TypeError):
-            return ''
+            return ""
 
     @staticmethod
     def _format_bytes(size: int) -> str:
         """Format bytes to human readable string."""
         if not size:
-            return '--'
+            return "--"
 
-        for unit in ['B', 'KB', 'MB', 'GB', 'TB']:
+        for unit in ["B", "KB", "MB", "GB", "TB"]:
             if abs(size) < 1024:
-                return f'{size:.1f} {unit}'
+                return f"{size:.1f} {unit}"
             size /= 1024
-        return f'{size:.1f} PB'
+        return f"{size:.1f} PB"
 
     def _get_timezone_abbrev(self) -> str:
         """Get timezone abbreviation from configured timezone."""
         if not self.timezone:
-            return 'UTC'
+            return "UTC"
 
         try:
             tz = ZoneInfo(self.timezone)
             now = datetime.now(tz)
             # Get the abbreviation (e.g., EST, PST, UTC)
-            abbrev = now.strftime('%Z')
+            abbrev = now.strftime("%Z")
             return abbrev if abbrev else self.timezone
         except Exception:
             # If timezone is invalid, return it as-is or UTC
-            return self.timezone if self.timezone else 'UTC'
+            return self.timezone if self.timezone else "UTC"
 
     def collect(self) -> Dict[str, Any]:
         """Collect all data from this instance."""
@@ -587,7 +630,9 @@ class ServarrCollector:
         # Detect app type
         app_type = self.detect_app_type()
         self.api_version = self._get_api_version(app_type)
-        logger.info(f"[{self.name}] Detected app type: {app_type}, API version: {self.api_version}")
+        logger.info(
+            f"[{self.name}] Detected app type: {app_type}, API version: {self.api_version}"
+        )
 
         # Get timezone abbreviation for display
         tz_abbrev = self._get_timezone_abbrev()
@@ -600,12 +645,14 @@ class ServarrCollector:
             # Calendar only mode - minimal payload
             calendar = self.fetch_calendar(app_type)
             payload = {
-                'merge_variables': {
-                    'app_name': display_name,
-                    'app_type': app_type,
-                    'last_updated': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                    'timezone': tz_abbrev,
-                    'calendar': calendar,
+                "merge_variables": {
+                    "app_name": display_name,
+                    "app_type": app_type,
+                    "last_updated": datetime.now(timezone.utc).strftime(
+                        "%Y-%m-%dT%H:%M:%SZ"
+                    ),
+                    "timezone": tz_abbrev,
+                    "calendar": calendar,
                 }
             }
         else:
@@ -617,16 +664,18 @@ class ServarrCollector:
             recently_added = self.fetch_recently_added(app_type)
 
             payload = {
-                'merge_variables': {
-                    'app_name': display_name,
-                    'app_type': app_type,
-                    'last_updated': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                    'timezone': tz_abbrev,
-                    'health': health,
-                    'queue': queue,
-                    'calendar': calendar,
-                    'stats': stats,
-                    'recently_added': recently_added,
+                "merge_variables": {
+                    "app_name": display_name,
+                    "app_type": app_type,
+                    "last_updated": datetime.now(timezone.utc).strftime(
+                        "%Y-%m-%dT%H:%M:%SZ"
+                    ),
+                    "timezone": tz_abbrev,
+                    "health": health,
+                    "queue": queue,
+                    "calendar": calendar,
+                    "stats": stats,
+                    "recently_added": recently_added,
                 }
             }
 
@@ -650,42 +699,50 @@ class ServarrCollector:
         try:
             response = requests.post(
                 self.webhook,
-                headers={'Content-Type': 'application/json'},
+                headers={"Content-Type": "application/json"},
                 data=payload_json,
-                timeout=30
+                timeout=30,
             )
             response.raise_for_status()
-            logger.info(f"[{self.name}] Successfully sent data (HTTP {response.status_code})")
+            logger.info(
+                f"[{self.name}] Successfully sent data (HTTP {response.status_code})"
+            )
             return True
         except requests.exceptions.RequestException as e:
             logger.error(f"[{self.name}] Failed to send data: {e}")
-            if self.verbose and hasattr(e, 'response') and e.response is not None:
+            if self.verbose and hasattr(e, "response") and e.response is not None:
                 logger.error(f"[{self.name}] Response: {e.response.text}")
             return False
 
 
 def load_config(config_path: str) -> Dict[str, Any]:
     """Load configuration from YAML file."""
-    with open(config_path, 'r') as f:
+    with open(config_path, "r") as f:
         return yaml.safe_load(f)
 
 
-def create_collectors_from_config(config: Dict[str, Any], args: argparse.Namespace) -> List[ServarrCollector]:
+def create_collectors_from_config(
+    config: Dict[str, Any], args: argparse.Namespace
+) -> List[ServarrCollector]:
     """Create collector instances from config file."""
     collectors = []
-    defaults = config.get('defaults', {})
-    global_timezone = config.get('timezone', args.timezone)
+    defaults = config.get("defaults", {})
+    global_timezone = config.get("timezone", args.timezone)
 
-    for instance in config.get('instances', []):
+    for instance in config.get("instances", []):
         collector = ServarrCollector(
-            name=instance.get('name', instance.get('url', 'unknown')),
-            url=instance['url'],
-            api_key=instance['api_key'],
-            webhook=instance.get('webhook'),
-            app_type=instance.get('type'),
-            calendar_days=instance.get('calendar_days', defaults.get('calendar_days', 7)),
-            calendar_days_before=instance.get('calendar_days_before', defaults.get('calendar_days_before', 0)),
-            calendar_only=instance.get('calendar_only', False),
+            name=instance.get("name", instance.get("url", "unknown")),
+            url=instance["url"],
+            api_key=instance["api_key"],
+            webhook=instance.get("webhook"),
+            app_type=instance.get("type"),
+            calendar_days=instance.get(
+                "calendar_days", defaults.get("calendar_days", 7)
+            ),
+            calendar_days_before=instance.get(
+                "calendar_days_before", defaults.get("calendar_days_before", 0)
+            ),
+            calendar_only=instance.get("calendar_only", False),
             timezone=global_timezone,
             verbose=args.verbose,
             dry_run=args.dry_run,
@@ -738,7 +795,9 @@ def run_collection(collectors: List[ServarrCollector]) -> bool:
     # Log summary
     total = len(collectors)
     if failed:
-        logger.warning(f"Collection complete: {len(succeeded)}/{total} succeeded, {len(failed)} failed")
+        logger.warning(
+            f"Collection complete: {len(succeeded)}/{total} succeeded, {len(failed)} failed"
+        )
         for name, reason in failed:
             logger.warning(f"  - {name}: {reason}")
     else:
@@ -749,9 +808,9 @@ def run_collection(collectors: List[ServarrCollector]) -> bool:
 
 def main():
     parser = argparse.ArgumentParser(
-        description='TRMNL Servarr Collector - Collect data from Servarr apps and send to TRMNL webhook',
+        description="TRMNL Servarr Collector - Collect data from Servarr apps and send to TRMNL webhook",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog='''
+        epilog="""
 Examples:
   # With config file (multiple instances)
   %(prog)s --config config.yaml
@@ -761,26 +820,53 @@ Examples:
 
   # Dry run (print JSON, don't send)
   %(prog)s --config config.yaml --dry-run
-'''
+""",
     )
 
     # Config file
-    parser.add_argument('--config', '-C', help='Path to YAML config file')
+    parser.add_argument("--config", "-C", help="Path to YAML config file")
 
     # Single instance options
-    parser.add_argument('-u', '--url', help='Servarr instance URL')
-    parser.add_argument('-k', '--api-key', help='Servarr API key')
-    parser.add_argument('-w', '--webhook', help='TRMNL webhook URL')
-    parser.add_argument('-n', '--name', default='', help='Display name for title bar (default: auto from app type)')
-    parser.add_argument('-t', '--type', help='App type (sonarr, radarr, lidarr, readarr, prowlarr)')
-    parser.add_argument('-d', '--days', type=int, default=7, help='Calendar days forward (default: 7)')
-    parser.add_argument('-b', '--days-before', type=int, default=0, help='Calendar days back (default: 0)')
-    parser.add_argument('-c', '--calendar-only', action='store_true', help='Only send calendar data')
-    parser.add_argument('-z', '--timezone', default='', help='Timezone for date calculations')
-    parser.add_argument('-i', '--interval', type=int, default=0, help='Collection interval in seconds (0 = run once)')
-    parser.add_argument('-v', '--verbose', action='store_true', help='Verbose output')
-    parser.add_argument('--dry-run', action='store_true', help='Print JSON, don\'t send to webhook')
-    parser.add_argument('--version', action='version', version=f'%(prog)s {VERSION}')
+    parser.add_argument("-u", "--url", help="Servarr instance URL")
+    parser.add_argument("-k", "--api-key", help="Servarr API key")
+    parser.add_argument("-w", "--webhook", help="TRMNL webhook URL")
+    parser.add_argument(
+        "-n",
+        "--name",
+        default="",
+        help="Display name for title bar (default: auto from app type)",
+    )
+    parser.add_argument(
+        "-t", "--type", help="App type (sonarr, radarr, lidarr, readarr, prowlarr)"
+    )
+    parser.add_argument(
+        "-d", "--days", type=int, default=7, help="Calendar days forward (default: 7)"
+    )
+    parser.add_argument(
+        "-b",
+        "--days-before",
+        type=int,
+        default=0,
+        help="Calendar days back (default: 0)",
+    )
+    parser.add_argument(
+        "-c", "--calendar-only", action="store_true", help="Only send calendar data"
+    )
+    parser.add_argument(
+        "-z", "--timezone", default="", help="Timezone for date calculations"
+    )
+    parser.add_argument(
+        "-i",
+        "--interval",
+        type=int,
+        default=0,
+        help="Collection interval in seconds (0 = run once)",
+    )
+    parser.add_argument("-v", "--verbose", action="store_true", help="Verbose output")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Print JSON, don't send to webhook"
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {VERSION}")
 
     args = parser.parse_args()
 
@@ -794,7 +880,7 @@ Examples:
             sys.exit(1)
 
         # Get interval from config or CLI
-        interval = config.get('interval', args.interval)
+        interval = config.get("interval", args.interval)
         collectors = create_collectors_from_config(config, args)
 
         if not collectors:
@@ -835,5 +921,5 @@ Examples:
         sys.exit(0 if success else 1)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
