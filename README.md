@@ -220,10 +220,10 @@ Run the collector directly with Python if you prefer not to use Docker:
 ```bash
 # Clone the repository
 git clone https://github.com/pythcon/trmnl-plugin-servarr.git
-cd trmnl-plugin-servarr/collector
 
-# Install dependencies
-pip install requests pyyaml
+# set up the repo
+scripts/bootstrap.sh
+cd trmnl-plugin-servarr/collector
 
 # Run with config file (recommended for multiple instances)
 python trmnl_collector.py --config config.yaml

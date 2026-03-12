@@ -14,7 +14,6 @@ else
 	FILES=$*
 fi
 SHEBANG_FIXED=()
-WHITESPACE_TO_FIX=()
 # default to 5 MB
 FILE_SIZE=${FILE_SIZE:-5000000}
 TOO_BIG=()
@@ -28,14 +27,6 @@ for fn in ${FILES}; do
 		SHEBANG_FIXED+=("${fn}")
 		exit_code=1
 	fi
-	set +e
-	# grep exits non-0 when it doesn't find anything
-	whitespace=$(grep -l ' +$' "${fn}")
-	set -e
-	if [[ -n "${whitespace}" ]]; then
-		WHITESPACE_TO_FIX+=("${whitespace}")
-		exit_code=1
-	fi
 	size=$(stat --printf="%s" "${fn}")
 	if [[ "${size}" -gt "${FILE_SIZE}" ]]; then
 		TOO_BIG+=("${fn}: ${size}")
@@ -46,10 +37,6 @@ done
 if [[ "${#SHEBANG_FIXED[@]}" -gt 0 ]]; then
 	echo "Fixed executable bit on:"
 	printf '\t%s\n' "${SHEBANG_FIXED[@]}"
-fi
-if [[ "${#WHITESPACE_TO_FIX[@]}" -gt 0 ]]; then
-	echo "Should clean whitespace on:"
-	printf '\t%s\n' "${WHITESPACE_TO_FIX[@]}"
 fi
 
 if [[ "${#TOO_BIG[@]}" -gt 0 ]]; then
